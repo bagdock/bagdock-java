@@ -104,12 +104,65 @@ try {
 }
 ```
 
+## Authentication
+
+The SDK supports three authentication modes: API keys, OAuth access tokens, and OAuth2 client credentials.
+
+### API key
+
+```java
+Bagdock bagdock = new Bagdock(System.getenv("BAGDOCK_API_KEY"));
+```
+
+### OAuth access token
+
+```java
+Bagdock bagdock = Bagdock.withAccessToken("eyJhbGciOiJSUzI1NiIs...");
+```
+
+### Client credentials
+
+```java
+Bagdock bagdock = Bagdock.withClientCredentials(
+    "oac_your_client_id",
+    "bdok_secret_your_secret",
+    new String[]{"facilities:read", "contacts:read"}
+);
+```
+
+### OAuth2 helpers
+
+Use `OAuthHelper` for authorization code (PKCE), token exchange, and device flow. These primitives pair well with Bagdock connect webviews for external integrations such as access control, security, and insurance.
+
+```java
+import com.bagdock.sdk.oauth.OAuthHelper;
+import java.util.Map;
+
+OAuthHelper.PKCEPair pkce = OAuthHelper.generatePKCE();
+String url = OAuthHelper.buildAuthorizeUrl("oac_...", "https://your-app.com/callback", pkce.codeChallenge, "openid contacts:read", null, null);
+
+Map<String, Object> tokens = OAuthHelper.exchangeCode("oac_...", code, redirectUri, pkce.codeVerifier, null, null);
+
+Map<String, Object> device = OAuthHelper.deviceAuthorize("bagdock-cli", "developer:read", null);
+System.out.printf("Open %s and enter: %s%n", device.get("verification_uri"), device.get("user_code"));
+Map<String, Object> deviceTokens = OAuthHelper.pollDeviceToken("bagdock-cli", (String) device.get("device_code"), 5, 600, null);
+```
+
 ## Configuration
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `apiKey` | `String` | — | **Required.** Your Bagdock API key |
+| `apiKey` | `String` | — | API key via `new Bagdock(apiKey)` (overload with `baseUrl`) |
+| `accessToken` | `String` | — | OAuth bearer token via `Bagdock.withAccessToken(accessToken)` |
+| `clientId` / `clientSecret` / `scopes` | `String` / `String` / `String[]` | — | Client-credentials flow via `Bagdock.withClientCredentials(...)`; optional `issuer` and `baseUrl` overload |
 | `baseUrl` | `String` | `https://api.bagdock.com/api/v1` | API base URL |
+
+## Documentation
+
+- [Full documentation](https://bagdock.com/docs)
+- [Java SDK quickstart](https://bagdock.com/docs/sdks/java)
+- [API reference](https://bagdock.com/docs/api)
+- [OAuth2 / OIDC guide](https://bagdock.com/docs/auth/oauth2)
 
 ## License
 

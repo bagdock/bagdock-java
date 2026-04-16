@@ -1,5 +1,6 @@
 package com.bagdock.sdk;
 
+import com.bagdock.sdk.oauth.TokenManager;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
@@ -11,33 +12,44 @@ import java.util.Map;
 
 public class HttpClient {
 
+    private static final int DEFAULT_MAX_RETRIES = 3;
+    private static final int MAX_RETRY_CAP = 5;
+
     private final java.net.http.HttpClient client;
-    private final String apiKey;
+    private final String staticToken;
+    private final TokenManager tokenManager;
     private final String baseUrl;
+    private final int maxRetries;
     private final ObjectMapper mapper;
 
-    public HttpClient(String apiKey, String baseUrl) {
-        this.apiKey = apiKey;
+    public HttpClient(String staticToken, TokenManager tokenManager, String baseUrl) {
+        this(staticToken, tokenManager, baseUrl, DEFAULT_MAX_RETRIES);
+    }
+
+    public HttpClient(String staticToken, TokenManager tokenManager, String baseUrl, int maxRetries) {
+        this.staticToken = staticToken;
+        this.tokenManager = tokenManager;
         this.baseUrl = baseUrl.replaceAll("/+$", "");
+        this.maxRetries = Math.min(maxRetries, MAX_RETRY_CAP);
         this.mapper = new ObjectMapper();
         this.client = java.net.http.HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(10))
                 .build();
     }
 
+    private String resolveToken() {
+        if (staticToken != null) return staticToken;
+        return tokenManager.getToken();
+    }
+
     @SuppressWarnings("unchecked")
     public Map<String, Object> get(String path) {
         try {
-            HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create(baseUrl + path))
-                    .header("Authorization", "Bearer " + apiKey)
-                    .header("Content-Type", "application/json")
-                    .header("User-Agent", "bagdock-java/0.1.0")
-                    .timeout(Duration.ofSeconds(30))
-                    .GET()
-                    .build();
-
-            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> response = doRequest("GET", path, null);
+            if (response.statusCode() == 401 && tokenManager != null) {
+                tokenManager.invalidate();
+                response = doRequest("GET", path, null);
+            }
             return handleResponse(response);
         } catch (IOException | InterruptedException e) {
             throw new BagdockException("Request failed: " + e.getMessage(), e);
@@ -48,20 +60,33 @@ public class HttpClient {
     public Map<String, Object> post(String path, Map<String, Object> body) {
         try {
             String json = mapper.writeValueAsString(body);
-            HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create(baseUrl + path))
-                    .header("Authorization", "Bearer " + apiKey)
-                    .header("Content-Type", "application/json")
-                    .header("User-Agent", "bagdock-java/0.1.0")
-                    .timeout(Duration.ofSeconds(30))
-                    .POST(HttpRequest.BodyPublishers.ofString(json))
-                    .build();
-
-            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> response = doRequest("POST", path, json);
+            if (response.statusCode() == 401 && tokenManager != null) {
+                tokenManager.invalidate();
+                response = doRequest("POST", path, json);
+            }
             return handleResponse(response);
         } catch (IOException | InterruptedException e) {
             throw new BagdockException("Request failed: " + e.getMessage(), e);
         }
+    }
+
+    private HttpResponse<String> doRequest(String method, String path, String body) throws IOException, InterruptedException {
+        String token = resolveToken();
+        HttpRequest.Builder builder = HttpRequest.newBuilder()
+                .uri(URI.create(baseUrl + path))
+                .header("Authorization", "Bearer " + token)
+                .header("Content-Type", "application/json")
+                .header("User-Agent", "bagdock-java/0.1.0")
+                .timeout(Duration.ofSeconds(30));
+
+        if ("POST".equals(method) && body != null) {
+            builder.POST(HttpRequest.BodyPublishers.ofString(body));
+        } else {
+            builder.GET();
+        }
+
+        return client.send(builder.build(), HttpResponse.BodyHandlers.ofString());
     }
 
     @SuppressWarnings("unchecked")
