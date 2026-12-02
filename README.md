@@ -27,14 +27,14 @@ The official Java SDK for the Bagdock API — manage facilities, contacts, tenan
 <dependency>
     <groupId>com.bagdock</groupId>
     <artifactId>bagdock-java</artifactId>
-    <version>0.1.0</version>
+    <version>0.2.0</version>
 </dependency>
 ```
 
 **Gradle:**
 
 ```groovy
-implementation 'com.bagdock:bagdock-java:0.1.0'
+implementation 'com.bagdock:bagdock-java:0.2.0'
 ```
 
 ## Quick start

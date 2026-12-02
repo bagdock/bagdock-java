@@ -77,7 +77,7 @@ public class HttpClient {
                 .uri(URI.create(baseUrl + path))
                 .header("Authorization", "Bearer " + token)
                 .header("Content-Type", "application/json")
-                .header("User-Agent", "bagdock-java/0.1.0")
+                .header("User-Agent", "bagdock-java/0.2.0")
                 .timeout(Duration.ofSeconds(30));
 
         if ("POST".equals(method) && body != null) {

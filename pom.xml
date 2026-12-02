@@ -6,7 +6,7 @@
 
     <groupId>com.bagdock</groupId>
     <artifactId>bagdock-java</artifactId>
-    <version>0.1.0</version>
+    <version>0.2.0</version>
     <packaging>jar</packaging>
 
     <name>Bagdock Java SDK</name>
@@ -19,6 +19,23 @@
             <url>https://opensource.org/licenses/MIT</url>
         </license>
     </licenses>
+
+    <!-- Maven Central requires name, description, url, licenses, developers and scm:
+         https://central.sonatype.org/publish/requirements/ (checked 2026-12-02). -->
+    <developers>
+        <developer>
+            <name>Bagdock</name>
+            <email>engineering@bagdock.com</email>
+            <organization>Bagdock</organization>
+            <organizationUrl>https://bagdock.com</organizationUrl>
+        </developer>
+    </developers>
+
+    <scm>
+        <connection>scm:git:https://github.com/bagdock/bagdock-java.git</connection>
+        <developerConnection>scm:git:ssh://git@github.com/bagdock/bagdock-java.git</developerConnection>
+        <url>https://github.com/bagdock/bagdock-java</url>
+    </scm>
 
     <properties>
         <maven.compiler.source>17</maven.compiler.source>
@@ -40,4 +57,74 @@
             <scope>test</scope>
         </dependency>
     </dependencies>
+
+    <profiles>
+        <!-- `mvn -Prelease deploy` builds the sources and javadoc jars Central requires, signs
+             every file with GPG and uploads the bundle through the Central Portal.
+             Plain `mvn package` stays unsigned for local builds.
+             Plugin and settings: https://central.sonatype.org/publish/publish-portal-maven/ (checked 2026-12-02). -->
+        <profile>
+            <id>release</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-source-plugin</artifactId>
+                        <version>3.3.1</version>
+                        <executions>
+                            <execution>
+                                <id>attach-sources</id>
+                                <goals>
+                                    <goal>jar-no-fork</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-javadoc-plugin</artifactId>
+                        <version>3.11.2</version>
+                        <executions>
+                            <execution>
+                                <id>attach-javadocs</id>
+                                <goals>
+                                    <goal>jar</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-gpg-plugin</artifactId>
+                        <version>3.2.8</version>
+                        <executions>
+                            <execution>
+                                <id>sign-artifacts</id>
+                                <phase>verify</phase>
+                                <goals>
+                                    <goal>sign</goal>
+                                </goals>
+                                <configuration>
+                                    <gpgArguments>
+                                        <arg>--pinentry-mode</arg>
+                                        <arg>loopback</arg>
+                                    </gpgArguments>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.sonatype.central</groupId>
+                        <artifactId>central-publishing-maven-plugin</artifactId>
+                        <version>0.12.0</version>
+                        <extensions>true</extensions>
+                        <configuration>
+                            <publishingServerId>central</publishingServerId>
+                            <autoPublish>true</autoPublish>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>
